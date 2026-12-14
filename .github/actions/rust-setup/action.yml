@@ -26,11 +26,18 @@ inputs:
     description: "The Cargo target directory to cache."
     required: false
     default: target
+  lto:
+    description: "'false' builds the rest of the job without cross-language LTO (scripts/shared/no-lto-env.sh), in a target cache partition of its own. For tests and checks whose binaries nobody measures or ships."
+    required: false
+    default: "true"
 
 outputs:
   cachekey:
     description: "The toolchain's cache key, from dtolnay/rust-toolchain."
     value: ${{ steps.rust.outputs.cachekey }}
+  cache-hit:
+    description: "'true' when the target cache restored its exact key, so the job would save nothing. Pull requests, which only restore, report it too."
+    value: ${{ steps.target_cache.outputs.cache-hit || steps.target_restore.outputs.cache-hit }}
 
 runs:
   using: composite
@@ -48,7 +55,13 @@ runs:
       shell: bash
       run: bash "${{ github.action_path }}/../../../scripts/shared/setup-llvm.sh" "${{ inputs.toolchain }}" ""
 
-    # After setup-llvm.sh, which can set CARGO_BUILD_TARGET for the rest of the job.
+    - name: Build without cross-language LTO
+      if: inputs.lto == 'false'
+      shell: bash
+      run: bash "${{ github.action_path }}/../../../scripts/shared/no-lto-env.sh"
+
+    # After setup-llvm.sh, which can set CARGO_BUILD_TARGET for the rest of the job, and
+    # no-lto-env.sh, whose flags give a build without LTO a partition of its own.
     - name: Name the target cache's partition
       id: partition
       if: inputs.cache != ''
@@ -83,6 +96,7 @@ runs:
           ${{ runner.os }}-${{ runner.arch }}-cargo-crates-
 
     - name: Cache the ${{ inputs.cache }} target directory
+      id: target_cache
       if: inputs.cache != '' && github.event_name != 'pull_request'
       uses: actions/cache@v5.0.5
       with:
@@ -93,6 +107,7 @@ runs:
           ${{ runner.os }}-${{ runner.arch }}-${{ steps.partition.outputs.partition }}-${{ inputs.cache }}-target-
 
     - name: Restore the ${{ inputs.cache }} target directory
+      id: target_restore
       if: inputs.cache != '' && github.event_name == 'pull_request'
       uses: actions/cache/restore@v5.0.5
       with:
