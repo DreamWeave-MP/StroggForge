@@ -70,7 +70,9 @@ runs:
 
     # The downloaded crates, not their unpacked sources, which Cargo unpacks again faster than a
     # cache restores their many small files. Pull requests restore the default branch's caches but
-    # save nothing, since GitHub scopes what they save to the pull request.
+    # save nothing, since GitHub scopes what they save to the pull request. Keyed on the repository's
+    # own lockfile where it has one: '**' also hashed the StroggForge checkout and the packaging dry
+    # run's copies, so jobs of one platform saved near-identical caches under different keys.
     - name: Cache the downloaded crates
       if: github.event_name != 'pull_request'
       uses: actions/cache@v5.0.5
@@ -79,7 +81,7 @@ runs:
           ~/.cargo/registry/index/
           ~/.cargo/registry/cache/
           ~/.cargo/git/db/
-        key: ${{ runner.os }}-${{ runner.arch }}-cargo-crates-${{ hashFiles('**/Cargo.lock', '**/Cargo.toml') }}
+        key: ${{ runner.os }}-${{ runner.arch }}-cargo-crates-${{ hashFiles('Cargo.lock') || hashFiles('**/Cargo.lock', '**/Cargo.toml') }}
         restore-keys: |
           ${{ runner.os }}-${{ runner.arch }}-cargo-crates-
 
@@ -91,7 +93,7 @@ runs:
           ~/.cargo/registry/index/
           ~/.cargo/registry/cache/
           ~/.cargo/git/db/
-        key: ${{ runner.os }}-${{ runner.arch }}-cargo-crates-${{ hashFiles('**/Cargo.lock', '**/Cargo.toml') }}
+        key: ${{ runner.os }}-${{ runner.arch }}-cargo-crates-${{ hashFiles('Cargo.lock') || hashFiles('**/Cargo.lock', '**/Cargo.toml') }}
         restore-keys: |
           ${{ runner.os }}-${{ runner.arch }}-cargo-crates-
 
