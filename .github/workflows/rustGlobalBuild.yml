@@ -135,6 +135,12 @@ on:
         default: ''
         description: "The LTO pull requests link their release binaries with, such as 'thin', in place of the release profile's. Only the binary itself is built differently, so its dependencies still come from the default branch's cache. Empty keeps the profile's."
 
+      trim_target_caches:
+        type: boolean
+        required: false
+        default: false
+        description: "Delete the workspace's own packages from the test and release target caches before they save (scripts/shared/trim-target-cache.sh). A fresh checkout rebuilds them anyway, so they only take cache space. Leave it off when a workspace package's build script keeps work across builds in its OUT_DIR."
+
       muxapp_dir:
         type: string
         required: false
@@ -314,6 +320,12 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      # The cache saves after the last step; pull requests save nothing.
+      - name: Trim the workspace's own packages from the cache
+        if: inputs.trim_target_caches && github.event_name != 'pull_request'
+        shell: bash
+        run: bash .stroggforge/scripts/shared/trim-target-cache.sh Cargo.toml
+
   # With lto_tests: default-branch, pull requests test without cross-language LTO, in a cache
   # partition of their own that only the default branch can save to, and its own test jobs build
   # with LTO. This job keeps that partition warm: it builds what a pull request's test job builds,
@@ -370,6 +382,11 @@ jobs:
         if: steps.setup.outputs.cache-hit != 'true'
         run: cargo test --workspace --all-features --no-run
 
+      - name: Trim the workspace's own packages from the cache
+        if: inputs.trim_target_caches && steps.setup.outputs.cache-hit != 'true'
+        shell: bash
+        run: bash .stroggforge/scripts/shared/trim-target-cache.sh Cargo.toml
+
   # The release builds start with the tests rather than after them: a release takes as long as the
   # slowest platform, not the slowest test plus the slowest build. Nothing is published unless
   # every test, lint and build passed, and every platform reports its own failures.
@@ -399,6 +416,7 @@ jobs:
           nexus_api_key: ${{ secrets.NEXUS_API_KEY }}
           nexus_group_ids: ${{ secrets.NEXUS_GROUP_IDS }}
           pull_request_lto: ${{ inputs.pull_request_lto }}
+          trim_target_cache: ${{ inputs.trim_target_caches }}
 
   # Linux builds inside the EL9 builder (CentOS Stream 9, glibc 2.34: RHEL/AlmaLinux 9, Ubuntu
   # 22.04, Debian 12 and newer run the result), which carries the clang and lld the LLVM toolchain
@@ -430,6 +448,7 @@ jobs:
           nexus_api_key: ${{ secrets.NEXUS_API_KEY }}
           nexus_group_ids: ${{ secrets.NEXUS_GROUP_IDS }}
           pull_request_lto: ${{ inputs.pull_request_lto }}
+          trim_target_cache: ${{ inputs.trim_target_caches }}
 
   # Android ARM64 ELF builds for API level 23; not an APK. No runner is Android, so this job lints
   # the Android build, which nothing else compiles, before building it.
@@ -487,6 +506,7 @@ jobs:
           nexus_api_key: ${{ secrets.NEXUS_API_KEY }}
           nexus_group_ids: ${{ secrets.NEXUS_GROUP_IDS }}
           pull_request_lto: ${{ inputs.pull_request_lto }}
+          trim_target_cache: ${{ inputs.trim_target_caches }}
           platform_os: Android
           platform_arch: ARM64
           rust_target: aarch64-linux-android
@@ -536,6 +556,7 @@ jobs:
           nexus_api_key: ${{ secrets.NEXUS_API_KEY }}
           nexus_group_ids: ${{ secrets.NEXUS_GROUP_IDS }}
           pull_request_lto: ${{ inputs.pull_request_lto }}
+          trim_target_cache: ${{ inputs.trim_target_caches }}
           platform_os: Portmaster
           platform_arch: ARM64
           rust_target: aarch64-unknown-linux-gnu

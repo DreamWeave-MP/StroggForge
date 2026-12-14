@@ -47,6 +47,10 @@ inputs:
     description: "On pull requests, the LTO to link the binary with (rustc's -Clto, such as thin) in place of the release profile's. Its dependencies build as the profile says, so they still match the default branch's cache. Empty keeps the profile's."
     required: false
     default: ""
+  trim_target_cache:
+    description: "Delete the workspace's own packages from the release target cache before it saves (scripts/shared/trim-target-cache.sh): a fresh checkout rebuilds them anyway."
+    required: false
+    default: "false"
   cargo_package:
     description: "Optional Cargo package that provides the binary, built from the repository root with `--package <name> --bin <binary_name>`. `workspace` builds with `--workspace --bin <binary_name>` instead. Empty keeps directory detection."
     required: false
@@ -164,6 +168,18 @@ runs:
         bash "${{ github.action_path }}/../../../scripts/corprus-crucible/check-release-binary.sh"
         "${{ steps.build_release.outputs.release_binary }}"
         "${{ inputs.platform_os || runner.os }}"
+
+    # After the binary is staged in the dist directory, which the trim leaves alone.
+    - name: Trim the workspace's own packages from the target cache
+      if: inputs.trim_target_cache == 'true' && github.event_name != 'pull_request' && steps.cache_release_target.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        CARGO_TARGET_DIR: ${{ steps.context.outputs.target_dir }}
+        RUST_TARGET: ${{ inputs.rust_target }}
+      run: >-
+        bash "${{ github.action_path }}/../../../scripts/shared/trim-target-cache.sh"
+        "${{ steps.context.outputs.build_dir }}/Cargo.toml" --release
+        ${RUST_TARGET:+--target "$RUST_TARGET"}
 
     - name: ⚡ Save Cargo target cache
       uses: actions/cache/save@v5.0.5
