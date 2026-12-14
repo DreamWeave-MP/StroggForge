@@ -129,6 +129,12 @@ on:
         default: always
         description: "Where the test jobs build with the repository's cross-language LTO. 'always', or 'default-branch': only on the default branch and tags, and elsewhere without it (scripts/shared/no-lto-env.sh), from a cache the default branch seeds for Linux and Windows."
 
+      pull_request_lto:
+        type: string
+        required: false
+        default: ''
+        description: "The LTO pull requests link their release binaries with, such as 'thin', in place of the release profile's. Only the binary itself is built differently, so its dependencies still come from the default branch's cache. Empty keeps the profile's."
+
       muxapp_dir:
         type: string
         required: false
@@ -392,6 +398,7 @@ jobs:
           development_release: ${{ inputs.development_release }}
           nexus_api_key: ${{ secrets.NEXUS_API_KEY }}
           nexus_group_ids: ${{ secrets.NEXUS_GROUP_IDS }}
+          pull_request_lto: ${{ inputs.pull_request_lto }}
 
   # Linux builds inside the EL9 builder (CentOS Stream 9, glibc 2.34: RHEL/AlmaLinux 9, Ubuntu
   # 22.04, Debian 12 and newer run the result), which carries the clang and lld the LLVM toolchain
@@ -422,6 +429,7 @@ jobs:
           development_release: ${{ inputs.development_release }}
           nexus_api_key: ${{ secrets.NEXUS_API_KEY }}
           nexus_group_ids: ${{ secrets.NEXUS_GROUP_IDS }}
+          pull_request_lto: ${{ inputs.pull_request_lto }}
 
   # Android ARM64 ELF builds for API level 23; not an APK. No runner is Android, so this job lints
   # the Android build, which nothing else compiles, before building it.
@@ -478,6 +486,7 @@ jobs:
           development_release: ${{ inputs.development_release }}
           nexus_api_key: ${{ secrets.NEXUS_API_KEY }}
           nexus_group_ids: ${{ secrets.NEXUS_GROUP_IDS }}
+          pull_request_lto: ${{ inputs.pull_request_lto }}
           platform_os: Android
           platform_arch: ARM64
           rust_target: aarch64-linux-android
@@ -526,6 +535,7 @@ jobs:
           development_release: ${{ inputs.development_release }}
           nexus_api_key: ${{ secrets.NEXUS_API_KEY }}
           nexus_group_ids: ${{ secrets.NEXUS_GROUP_IDS }}
+          pull_request_lto: ${{ inputs.pull_request_lto }}
           platform_os: Portmaster
           platform_arch: ARM64
           rust_target: aarch64-unknown-linux-gnu
