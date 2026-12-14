@@ -237,6 +237,8 @@ jobs:
           # Without a Cargo.lock, resolve dependency versions that still build on the MSRV.
           CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS: fallback
           CARGO_TARGET_DIR: target/msrv
+          # A check links nothing, so l3i 4 and later skip compiling Luau; older l3i ignores it.
+          L3I_CHECK_ONLY: '1'
           MSRV_TOOLCHAIN: ${{ steps.msrv.outputs.toolchain }}
         run: cargo "+$MSRV_TOOLCHAIN" check --workspace --all-features --all-targets
 
