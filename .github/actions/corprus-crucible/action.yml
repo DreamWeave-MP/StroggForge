@@ -2,6 +2,10 @@ name: "Corprus Crucible"
 description: "Strogg manufacturing system for Rust binaries - builds, signs, scans, packages, and stages release artifacts"
 
 inputs:
+  cache_llvm:
+    description: "Cache LLVM tools on macOS and Windows."
+    required: false
+    default: "false"
   binary_name:
     description: "Name of the binary (without platform suffix)"
     required: true
@@ -83,8 +87,9 @@ runs:
         components: ${{ inputs.lint == 'true' && 'clippy' || '' }}
 
     - name: Setup LLVM
-      shell: bash
-      run: bash "${{ github.action_path }}/../../../scripts/shared/setup-llvm.sh" "" ""
+      uses: DreamWeave-MP/StroggForge/.github/actions/setup-llvm@v75
+      with:
+        cache: ${{ inputs.cache_llvm }}
 
     # After setup-llvm.sh, which can set CARGO_BUILD_TARGET for the rest of the job.
     - name: Name the target cache's partition

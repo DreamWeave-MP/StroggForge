@@ -2,6 +2,10 @@ name: "Rust setup"
 description: "The Rust toolchain, clang and lld matching its LLVM, and the Cargo registry and target caches: what every StroggForge Rust job starts with."
 
 inputs:
+  cache_llvm:
+    description: "Cache LLVM tools on macOS and Windows."
+    required: false
+    default: "false"
   toolchain:
     description: "Rust toolchain to install."
     required: false
@@ -52,8 +56,10 @@ runs:
 
     - name: Install clang and lld matching rustc's LLVM
       if: inputs.llvm == 'true'
-      shell: bash
-      run: bash "${{ github.action_path }}/../../../scripts/shared/setup-llvm.sh" "${{ inputs.toolchain }}" ""
+      uses: DreamWeave-MP/StroggForge/.github/actions/setup-llvm@v75
+      with:
+        toolchain: ${{ inputs.toolchain }}
+        cache: ${{ inputs.cache_llvm }}
 
     - name: Build without cross-language LTO
       if: inputs.lto == 'false'

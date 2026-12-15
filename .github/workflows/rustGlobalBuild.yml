@@ -129,6 +129,11 @@ on:
         default: always
         description: "Where the test jobs build with the repository's cross-language LTO. 'always', or 'default-branch': only on the default branch and tags, and elsewhere without it (scripts/shared/no-lto-env.sh), from a cache the default branch seeds for Linux and Windows."
 
+      cache_llvm:
+        type: boolean
+        default: false
+        description: "Cache clang and lld for macOS and Windows tests and native release builds. Only pushes to the default branch populate the cache."
+
       pull_request_lto:
         type: string
         required: false
@@ -285,6 +290,7 @@ jobs:
         with:
           components: clippy
           cache: test
+          cache_llvm: ${{ inputs.cache_llvm }}
           lto: ${{ inputs.lto_tests != 'default-branch' || github.ref_type == 'tag' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
 
       - name: Install a software GPU
@@ -367,6 +373,7 @@ jobs:
         with:
           components: clippy
           cache: test
+          cache_llvm: ${{ inputs.cache_llvm }}
           lto: false
 
       - name: Clippy with every feature
@@ -418,6 +425,7 @@ jobs:
           development_release: ${{ inputs.development_release }}
           nexus_api_key: ${{ secrets.NEXUS_API_KEY }}
           nexus_group_ids: ${{ secrets.NEXUS_GROUP_IDS }}
+          cache_llvm: ${{ inputs.cache_llvm }}
           pull_request_lto: ${{ startsWith(matrix.os, 'windows-') && inputs.pull_request_lto || '' }}
           trim_target_cache: ${{ inputs.trim_target_caches }}
 
