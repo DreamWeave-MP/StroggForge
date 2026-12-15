@@ -133,7 +133,7 @@ on:
         type: string
         required: false
         default: ''
-        description: "The LTO pull requests link their release binaries with, such as 'thin', in place of the release profile's. Only the binary itself is built differently, so its dependencies still come from the default branch's cache. Empty keeps the profile's."
+        description: "The LTO pull requests link native Linux and Windows release binaries with, such as 'thin', in place of the release profile's. Only the binary itself is built differently, so its dependencies still come from the default branch's cache. Empty keeps the profile's."
 
       trim_target_caches:
         type: boolean
@@ -281,6 +281,7 @@ jobs:
           path: .stroggforge
 
       - uses: DreamWeave-MP/StroggForge/.github/actions/rust-setup@v74
+        id: setup
         with:
           components: clippy
           cache: test
@@ -324,7 +325,7 @@ jobs:
 
       # The cache saves after the last step; pull requests save nothing.
       - name: Trim the workspace's own packages from the cache
-        if: inputs.trim_target_caches && github.event_name != 'pull_request'
+        if: inputs.trim_target_caches && github.event_name != 'pull_request' && steps.setup.outputs.cache-hit != 'true'
         shell: bash
         run: bash .stroggforge/scripts/shared/trim-target-cache.sh Cargo.toml
 
@@ -417,7 +418,7 @@ jobs:
           development_release: ${{ inputs.development_release }}
           nexus_api_key: ${{ secrets.NEXUS_API_KEY }}
           nexus_group_ids: ${{ secrets.NEXUS_GROUP_IDS }}
-          pull_request_lto: ${{ inputs.pull_request_lto }}
+          pull_request_lto: ${{ startsWith(matrix.os, 'windows-') && inputs.pull_request_lto || '' }}
           trim_target_cache: ${{ inputs.trim_target_caches }}
 
   # Linux builds inside the EL9 builder (CentOS Stream 9, glibc 2.34: RHEL/AlmaLinux 9, Ubuntu
@@ -507,7 +508,6 @@ jobs:
           development_release: ${{ inputs.development_release }}
           nexus_api_key: ${{ secrets.NEXUS_API_KEY }}
           nexus_group_ids: ${{ secrets.NEXUS_GROUP_IDS }}
-          pull_request_lto: ${{ inputs.pull_request_lto }}
           trim_target_cache: ${{ inputs.trim_target_caches }}
           platform_os: Android
           platform_arch: ARM64
@@ -557,7 +557,6 @@ jobs:
           development_release: ${{ inputs.development_release }}
           nexus_api_key: ${{ secrets.NEXUS_API_KEY }}
           nexus_group_ids: ${{ secrets.NEXUS_GROUP_IDS }}
-          pull_request_lto: ${{ inputs.pull_request_lto }}
           trim_target_cache: ${{ inputs.trim_target_caches }}
           platform_os: Portmaster
           platform_arch: ARM64
@@ -877,7 +876,7 @@ jobs:
   # One notification per run, after everything has finished, so it can report any failure.
   # Superseded (cancelled) runs stay quiet; the run that replaced them reports instead.
   notify:
-    needs: [lint, test, release, release-linux, release-android, release-portmaster, publish, nexus, crates, aur, docs, benchmarks, mod-template]
+    needs: [lint, test, seed-test-cache, release, release-linux, release-android, release-portmaster, publish, nexus, crates, aur, docs, benchmarks, mod-template]
     if: always() && !cancelled() && inputs.generate_discord_notification && github.event_name == 'push'
     uses: DreamWeave-MP/StroggForge/.github/workflows/discord.yml@v74
     secrets:
