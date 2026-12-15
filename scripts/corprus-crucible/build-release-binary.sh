@@ -33,9 +33,24 @@ feature_cargo_arg_count=${#feature_cargo_args[@]}
 
 mkdir -p "$target_dir" "$dist_dir"
 rm -f "$built_binary"
-cargo_build=(cargo build --release)
+# BINARY_LTO (corprus-crucible's pull_request_lto) links the binary with that LTO instead of the
+# profile's. `cargo rustc` passes it to the binary's own rustc alone: every dependency, the
+# binary's own library included, builds as the profile says and comes from the cache.
+binary_lto=${BINARY_LTO:-}
+rustc_args=()
+if [ -n "$binary_lto" ]; then
+  echo "Linking $binary_name with -Clto=$binary_lto in place of the release profile's LTO"
+  cargo_build=(cargo rustc --release)
+  rustc_args=(-- "-Clto=$binary_lto")
+else
+  cargo_build=(cargo build --release)
+fi
 case "$cargo_package" in
   "")
+    # cargo rustc builds one target, so name it.
+    if [ -n "$binary_lto" ]; then
+      cargo_build+=(--bin "$binary_name")
+    fi
     ;;
   workspace)
     # Any workspace member may provide the binary; --bin keeps the build to that one target.
@@ -49,10 +64,14 @@ if [ "$feature_cargo_arg_count" -gt 0 ]; then
   cargo_build+=("${feature_cargo_args[@]}")
 fi
 if [ -n "$rust_target" ]; then
-  CARGO_TARGET_DIR="$target_dir" "${cargo_build[@]}" --target "$rust_target" --manifest-path "$build_dir/Cargo.toml"
-else
-  CARGO_TARGET_DIR="$target_dir" "${cargo_build[@]}" --manifest-path "$build_dir/Cargo.toml"
+  cargo_build+=(--target "$rust_target")
 fi
+cargo_build+=(--manifest-path "$build_dir/Cargo.toml")
+# After every Cargo option: what follows `--` goes to rustc.
+if [ ${#rustc_args[@]} -gt 0 ]; then
+  cargo_build+=("${rustc_args[@]}")
+fi
+CARGO_TARGET_DIR="$target_dir" "${cargo_build[@]}"
 
 if [ ! -f "$built_binary" ]; then
   echo "::error::Expected built binary at $built_binary"

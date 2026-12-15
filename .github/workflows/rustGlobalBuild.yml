@@ -123,6 +123,29 @@ on:
         default: false
         description: "Give the Linux tests a GPU: Mesa's software Vulkan driver (lavapipe), so tests that skip without an adapter run. macOS and Windows runners have one already."
 
+      lto_tests:
+        type: string
+        required: false
+        default: always
+        description: "Where the test jobs build with the repository's cross-language LTO. 'always', or 'default-branch': only on the default branch and tags, and elsewhere without it (scripts/shared/no-lto-env.sh), from a cache the default branch seeds for Linux and Windows."
+
+      cache_llvm:
+        type: boolean
+        default: false
+        description: "Cache clang and lld for macOS and Windows tests and native release builds. Only pushes to the default branch populate the cache."
+
+      pull_request_lto:
+        type: string
+        required: false
+        default: ''
+        description: "The LTO pull requests link native Linux and Windows release binaries with, such as 'thin', in place of the release profile's. Only the binary itself is built differently, so its dependencies still come from the default branch's cache. Empty keeps the profile's."
+
+      trim_target_caches:
+        type: boolean
+        required: false
+        default: false
+        description: "Delete the workspace's own packages from the test and release target caches before they save (scripts/shared/trim-target-cache.sh). A fresh checkout rebuilds them anyway, so they only take cache space. Leave it off when a workspace package's build script keeps work across builds in its OUT_DIR."
+
       muxapp_dir:
         type: string
         required: false
@@ -219,6 +242,8 @@ jobs:
           # Without a Cargo.lock, resolve dependency versions that still build on the MSRV.
           CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS: fallback
           CARGO_TARGET_DIR: target/msrv
+          # A check links nothing, so l3i 4 and later skip compiling Luau; older l3i ignores it.
+          L3I_CHECK_ONLY: '1'
           MSRV_TOOLCHAIN: ${{ steps.msrv.outputs.toolchain }}
         run: cargo "+$MSRV_TOOLCHAIN" check --workspace --all-features --all-targets
 
@@ -261,9 +286,12 @@ jobs:
           path: .stroggforge
 
       - uses: DreamWeave-MP/StroggForge/.github/actions/rust-setup@v74
+        id: setup
         with:
           components: clippy
           cache: test
+          cache_llvm: ${{ inputs.cache_llvm }}
+          lto: ${{ inputs.lto_tests != 'default-branch' || github.ref_type == 'tag' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
 
       - name: Install a software GPU
         if: inputs.gpu_tests && runner.os == 'Linux'
@@ -301,6 +329,74 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      # The cache saves after the last step; pull requests save nothing.
+      - name: Trim the workspace's own packages from the cache
+        if: inputs.trim_target_caches && github.event_name != 'pull_request' && steps.setup.outputs.cache-hit != 'true'
+        shell: bash
+        run: bash .stroggforge/scripts/shared/trim-target-cache.sh Cargo.toml
+
+  # With lto_tests: default-branch, pull requests test without cross-language LTO, in a cache
+  # partition of their own that only the default branch can save to, and its own test jobs build
+  # with LTO. This job keeps that partition warm: it builds what a pull request's test job builds,
+  # without running it, and does nothing once the cache already holds its key. macOS needs no seed,
+  # since Apple targets build without cross-language LTO either way.
+  seed-test-cache:
+    name: Seed the pull request test cache on ${{ matrix.platform_os }} ${{ matrix.platform_arch }}
+    if: inputs.lto_tests == 'default-branch' && github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            platform_os: Linux
+            platform_arch: X64
+          - os: windows-2025-vs2026
+            platform_os: Windows
+            platform_arch: X64
+    runs-on: ${{ matrix.os }}
+    # The test job's environment, which names the cache partition.
+    env:
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+
+      - uses: actions/checkout@v6
+        with:
+          repository: DreamWeave-MP/StroggForge
+          ref: v74
+          path: .stroggforge
+
+      - uses: DreamWeave-MP/StroggForge/.github/actions/rust-setup@v74
+        id: setup
+        with:
+          components: clippy
+          cache: test
+          cache_llvm: ${{ inputs.cache_llvm }}
+          lto: false
+
+      - name: Clippy with every feature
+        if: steps.setup.outputs.cache-hit != 'true'
+        run: cargo clippy --workspace --all-targets --all-features -- -W clippy::pedantic -D warnings
+
+      - name: Clippy with the features the release ships
+        if: steps.setup.outputs.cache-hit != 'true'
+        shell: bash
+        run: >-
+          bash .stroggforge/scripts/corprus-crucible/clippy-release.sh
+          '${{ inputs.binary_names }}' '${{ inputs.binary_package }}'
+          '${{ matrix.platform_os }}' '${{ matrix.platform_arch }}'
+
+      - name: Build the tests
+        if: steps.setup.outputs.cache-hit != 'true'
+        run: cargo test --workspace --all-features --no-run
+
+      - name: Trim the workspace's own packages from the cache
+        if: inputs.trim_target_caches && steps.setup.outputs.cache-hit != 'true'
+        shell: bash
+        run: bash .stroggforge/scripts/shared/trim-target-cache.sh Cargo.toml
+
   # The release builds start with the tests rather than after them: a release takes as long as the
   # slowest platform, not the slowest test plus the slowest build. Nothing is published unless
   # every test, lint and build passed, and every platform reports its own failures.
@@ -329,6 +425,9 @@ jobs:
           development_release: ${{ inputs.development_release }}
           nexus_api_key: ${{ secrets.NEXUS_API_KEY }}
           nexus_group_ids: ${{ secrets.NEXUS_GROUP_IDS }}
+          cache_llvm: ${{ inputs.cache_llvm }}
+          pull_request_lto: ${{ startsWith(matrix.os, 'windows-') && inputs.pull_request_lto || '' }}
+          trim_target_cache: ${{ inputs.trim_target_caches }}
 
   # Linux builds inside the EL9 builder (CentOS Stream 9, glibc 2.34: RHEL/AlmaLinux 9, Ubuntu
   # 22.04, Debian 12 and newer run the result), which carries the clang and lld the LLVM toolchain
@@ -359,6 +458,8 @@ jobs:
           development_release: ${{ inputs.development_release }}
           nexus_api_key: ${{ secrets.NEXUS_API_KEY }}
           nexus_group_ids: ${{ secrets.NEXUS_GROUP_IDS }}
+          pull_request_lto: ${{ inputs.pull_request_lto }}
+          trim_target_cache: ${{ inputs.trim_target_caches }}
 
   # Android ARM64 ELF builds for API level 23; not an APK. No runner is Android, so this job lints
   # the Android build, which nothing else compiles, before building it.
@@ -415,6 +516,7 @@ jobs:
           development_release: ${{ inputs.development_release }}
           nexus_api_key: ${{ secrets.NEXUS_API_KEY }}
           nexus_group_ids: ${{ secrets.NEXUS_GROUP_IDS }}
+          trim_target_cache: ${{ inputs.trim_target_caches }}
           platform_os: Android
           platform_arch: ARM64
           rust_target: aarch64-linux-android
@@ -463,6 +565,7 @@ jobs:
           development_release: ${{ inputs.development_release }}
           nexus_api_key: ${{ secrets.NEXUS_API_KEY }}
           nexus_group_ids: ${{ secrets.NEXUS_GROUP_IDS }}
+          trim_target_cache: ${{ inputs.trim_target_caches }}
           platform_os: Portmaster
           platform_arch: ARM64
           rust_target: aarch64-unknown-linux-gnu
@@ -781,7 +884,7 @@ jobs:
   # One notification per run, after everything has finished, so it can report any failure.
   # Superseded (cancelled) runs stay quiet; the run that replaced them reports instead.
   notify:
-    needs: [lint, test, release, release-linux, release-android, release-portmaster, publish, nexus, crates, aur, docs, benchmarks, mod-template]
+    needs: [lint, test, seed-test-cache, release, release-linux, release-android, release-portmaster, publish, nexus, crates, aur, docs, benchmarks, mod-template]
     if: always() && !cancelled() && inputs.generate_discord_notification && github.event_name == 'push'
     uses: DreamWeave-MP/StroggForge/.github/workflows/discord.yml@v74
     secrets:

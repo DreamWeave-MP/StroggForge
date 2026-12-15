@@ -16,6 +16,8 @@ if [[ "$OLD_TAG" == "$NEW_TAG" ]]; then
 fi
 
 FILES=(
+  .github/actions/rust-setup/action.yml
+  .github/actions/corprus-crucible/action.yml
   .github/workflows/rustGlobalBuild.yml
   .github/workflows/libGlobalBuild.yml
   .github/workflows/createRelease.yml

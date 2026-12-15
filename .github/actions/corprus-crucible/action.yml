@@ -2,6 +2,10 @@ name: "Corprus Crucible"
 description: "Strogg manufacturing system for Rust binaries - builds, signs, scans, packages, and stages release artifacts"
 
 inputs:
+  cache_llvm:
+    description: "Cache LLVM tools on macOS and Windows."
+    required: false
+    default: "false"
   binary_name:
     description: "Name of the binary (without platform suffix)"
     required: true
@@ -43,6 +47,14 @@ inputs:
     description: "Run Clippy on the build as released (its target and features) before building. For targets no test job compiles, such as Android and PortMaster."
     required: false
     default: "false"
+  pull_request_lto:
+    description: "On pull requests, the LTO to link the binary with (rustc's -Clto, such as thin) in place of the release profile's. Its dependencies build as the profile says, so they still match the default branch's cache. Empty keeps the profile's."
+    required: false
+    default: ""
+  trim_target_cache:
+    description: "Delete the workspace's own packages from the release target cache before it saves (scripts/shared/trim-target-cache.sh): a fresh checkout rebuilds them anyway."
+    required: false
+    default: "false"
   cargo_package:
     description: "Optional Cargo package that provides the binary, built from the repository root with `--package <name> --bin <binary_name>`. `workspace` builds with `--workspace --bin <binary_name>` instead. Empty keeps directory detection."
     required: false
@@ -75,8 +87,9 @@ runs:
         components: ${{ inputs.lint == 'true' && 'clippy' || '' }}
 
     - name: Setup LLVM
-      shell: bash
-      run: bash "${{ github.action_path }}/../../../scripts/shared/setup-llvm.sh" "" ""
+      uses: DreamWeave-MP/StroggForge/.github/actions/setup-llvm@v75
+      with:
+        cache: ${{ inputs.cache_llvm }}
 
     # After setup-llvm.sh, which can set CARGO_BUILD_TARGET for the rest of the job.
     - name: Name the target cache's partition
@@ -99,7 +112,7 @@ runs:
           ~/.cargo/registry/index/
           ~/.cargo/registry/cache/
           ~/.cargo/git/db/
-        key: ${{ runner.os }}-${{ runner.arch }}-cargo-crates-${{ hashFiles('**/Cargo.lock', '**/Cargo.toml') }}
+        key: ${{ runner.os }}-${{ runner.arch }}-cargo-crates-${{ hashFiles('Cargo.lock') || hashFiles('**/Cargo.lock', '**/Cargo.toml') }}
         restore-keys: |
           ${{ runner.os }}-${{ runner.arch }}-cargo-crates-
 
@@ -111,7 +124,7 @@ runs:
           ~/.cargo/registry/index/
           ~/.cargo/registry/cache/
           ~/.cargo/git/db/
-        key: ${{ runner.os }}-${{ runner.arch }}-cargo-crates-${{ hashFiles('**/Cargo.lock', '**/Cargo.toml') }}
+        key: ${{ runner.os }}-${{ runner.arch }}-cargo-crates-${{ hashFiles('Cargo.lock') || hashFiles('**/Cargo.lock', '**/Cargo.toml') }}
         restore-keys: |
           ${{ runner.os }}-${{ runner.arch }}-cargo-crates-
 
@@ -140,6 +153,8 @@ runs:
     - name: Build Release
       id: build_release
       shell: bash
+      env:
+        BINARY_LTO: ${{ github.event_name == 'pull_request' && inputs.pull_request_lto || '' }}
       run: >-
         bash "${{ github.action_path }}/../../../scripts/corprus-crucible/build-release-binary.sh"
         "${{ inputs.binary_name }}"
@@ -158,6 +173,18 @@ runs:
         bash "${{ github.action_path }}/../../../scripts/corprus-crucible/check-release-binary.sh"
         "${{ steps.build_release.outputs.release_binary }}"
         "${{ inputs.platform_os || runner.os }}"
+
+    # After the binary is staged in the dist directory, which the trim leaves alone.
+    - name: Trim the workspace's own packages from the target cache
+      if: inputs.trim_target_cache == 'true' && github.event_name != 'pull_request' && steps.cache_release_target.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        CARGO_TARGET_DIR: ${{ steps.context.outputs.target_dir }}
+        RUST_TARGET: ${{ inputs.rust_target }}
+      run: >-
+        bash "${{ github.action_path }}/../../../scripts/shared/trim-target-cache.sh"
+        "${{ steps.context.outputs.build_dir }}/Cargo.toml" --release
+        ${RUST_TARGET:+--target "$RUST_TARGET"}
 
     - name: ⚡ Save Cargo target cache
       uses: actions/cache/save@v5.0.5

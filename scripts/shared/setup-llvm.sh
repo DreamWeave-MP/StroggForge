@@ -151,6 +151,10 @@ install_macos() {
   export SDKROOT=$sdk
 
   local prefix="${RUNNER_TEMP:-/tmp}/llvm-$llvm_major"
+  if [[ ${LLVM_RESTORED:-} == true && -x "$prefix/bin/clang" && -x "$prefix/bin/ld64.lld" ]]; then
+    add_path "$prefix/bin"
+    return
+  fi
   mkdir -p "$prefix"
   case "$(uname -m)" in
     arm64)
@@ -172,17 +176,24 @@ install_macos() {
 }
 
 install_windows() {
-  local tag prefix arch
+  local tag prefix arch inner
+  prefix="${RUNNER_TEMP:-/tmp}/llvm-$llvm_major"
+  if [[ ${LLVM_RESTORED:-} == true ]]; then
+    for inner in "$prefix"/*; do
+      if [[ -f "$inner/bin/clang-cl.exe" && -f "$inner/bin/lld-link.exe" ]]; then
+        add_path "$(cygpath -w "$inner/bin")"
+        return
+      fi
+    done
+  fi
   tag=$(release_tag)
   case "$(uname -m)" in
     aarch64|arm64) arch=aarch64 ;;
     *) arch=x86_64 ;;
   esac
-  prefix="${RUNNER_TEMP:-/tmp}/llvm-$llvm_major"
   mkdir -p "$prefix"
   download_release_asset "$tag" "clang+llvm-${tag#llvmorg-}-$arch-pc-windows-msvc.tar.xz" "$prefix.tar.xz"
   7z x "$prefix.tar.xz" -so | 7z x -si -ttar -o"$prefix" >/dev/null
-  local inner
   inner=$(find "$prefix" -maxdepth 1 -mindepth 1 -type d | head -1)
   add_path "$(cygpath -w "$inner/bin" 2>/dev/null || echo "$inner/bin")"
 }
