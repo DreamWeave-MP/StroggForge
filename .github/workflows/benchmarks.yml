@@ -44,10 +44,10 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: DreamWeave-MP/StroggForge
-          ref: v74
+          ref: v75
           path: .stroggforge
 
-      - uses: DreamWeave-MP/StroggForge/.github/actions/rust-setup@v74
+      - uses: DreamWeave-MP/StroggForge/.github/actions/rust-setup@v75
         with:
           cache: benchmarks
 

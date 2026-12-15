@@ -176,10 +176,10 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: DreamWeave-MP/StroggForge
-          ref: v74
+          ref: v75
           path: .stroggforge
 
-      - uses: DreamWeave-MP/StroggForge/.github/actions/rust-setup@v74
+      - uses: DreamWeave-MP/StroggForge/.github/actions/rust-setup@v75
         with:
           components: rustfmt
           llvm: ${{ inputs.cargo_publish && github.ref_type != 'tag' }}
@@ -229,7 +229,7 @@ jobs:
           MSRV_INPUT: ${{ inputs.msrv }}
         run: bash .stroggforge/scripts/shared/resolve-msrv.sh "$MSRV_INPUT"
 
-      - uses: DreamWeave-MP/StroggForge/.github/actions/rust-setup@v74
+      - uses: DreamWeave-MP/StroggForge/.github/actions/rust-setup@v75
         if: inputs.msrv != ''
         with:
           toolchain: ${{ steps.msrv.outputs.toolchain }}
@@ -282,10 +282,10 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: DreamWeave-MP/StroggForge
-          ref: v74
+          ref: v75
           path: .stroggforge
 
-      - uses: DreamWeave-MP/StroggForge/.github/actions/rust-setup@v74
+      - uses: DreamWeave-MP/StroggForge/.github/actions/rust-setup@v75
         id: setup
         with:
           components: clippy
@@ -365,10 +365,10 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: DreamWeave-MP/StroggForge
-          ref: v74
+          ref: v75
           path: .stroggforge
 
-      - uses: DreamWeave-MP/StroggForge/.github/actions/rust-setup@v74
+      - uses: DreamWeave-MP/StroggForge/.github/actions/rust-setup@v75
         id: setup
         with:
           components: clippy
@@ -415,7 +415,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           submodules: true
-      - uses: DreamWeave-MP/StroggForge/.github/actions/corprus-crucible@v74
+      - uses: DreamWeave-MP/StroggForge/.github/actions/corprus-crucible@v75
         with:
           binary_name: ${{ matrix.app_names }}
           cargo_package: ${{ inputs.binary_package }}
@@ -440,7 +440,7 @@ jobs:
         app_names: ${{ fromJson(inputs.binary_names) }}
     runs-on: ubuntu-latest
     # This builder image is versioned with the StroggForge release tag.
-    container: ghcr.io/dreamweave-mp/stroggforge-linux-x86_64-el9-builder:v74
+    container: ghcr.io/dreamweave-mp/stroggforge-linux-x86_64-el9-builder:v75
     permissions:
       contents: write
       id-token: write
@@ -448,7 +448,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           submodules: true
-      - uses: DreamWeave-MP/StroggForge/.github/actions/corprus-crucible@v74
+      - uses: DreamWeave-MP/StroggForge/.github/actions/corprus-crucible@v75
         with:
           binary_name: ${{ matrix.app_names }}
           cargo_package: ${{ inputs.binary_package }}
@@ -506,7 +506,7 @@ jobs:
             echo "BINDGEN_EXTRA_CLANG_ARGS=--sysroot=$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
             echo "PKG_CONFIG_ALLOW_CROSS=1"
           } >> "$GITHUB_ENV"
-      - uses: DreamWeave-MP/StroggForge/.github/actions/corprus-crucible@v74
+      - uses: DreamWeave-MP/StroggForge/.github/actions/corprus-crucible@v75
         with:
           binary_name: ${{ matrix.app_names }}
           cargo_package: ${{ inputs.binary_package }}
@@ -533,7 +533,7 @@ jobs:
         app_names: ${{ fromJson(inputs.binary_names) }}
     runs-on: ubuntu-latest
     # This builder image is versioned with the StroggForge release tag.
-    container: ghcr.io/dreamweave-mp/stroggforge-portmaster-aarch64-el9-builder:v74
+    container: ghcr.io/dreamweave-mp/stroggforge-portmaster-aarch64-el9-builder:v75
     permissions:
       contents: write
       id-token: write
@@ -555,7 +555,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           submodules: true
-      - uses: DreamWeave-MP/StroggForge/.github/actions/corprus-crucible@v74
+      - uses: DreamWeave-MP/StroggForge/.github/actions/corprus-crucible@v75
         with:
           binary_name: ${{ matrix.app_names }}
           cargo_package: ${{ inputs.binary_package }}
@@ -592,7 +592,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: DreamWeave-MP/StroggForge
-          ref: v74
+          ref: v75
           path: .stroggforge
 
       - name: Download the release archives
@@ -711,7 +711,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: DreamWeave-MP/StroggForge
-          ref: v74
+          ref: v75
           path: .stroggforge
 
       - uses: actions/download-artifact@v8.0.1
@@ -752,10 +752,10 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: DreamWeave-MP/StroggForge
-          ref: v74
+          ref: v75
           path: .stroggforge
 
-      - uses: DreamWeave-MP/StroggForge/.github/actions/rust-setup@v74
+      - uses: DreamWeave-MP/StroggForge/.github/actions/rust-setup@v75
         with:
           cache: crates
 
@@ -822,9 +822,9 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: DreamWeave-MP/StroggForge
-          ref: v74
+          ref: v75
           path: .stroggforge
-      - uses: DreamWeave-MP/StroggForge/.github/actions/rust-setup@v74
+      - uses: DreamWeave-MP/StroggForge/.github/actions/rust-setup@v75
         with:
           cache: docs
       - name: Build the documentation
@@ -848,7 +848,7 @@ jobs:
     if: inputs.generate_benchmarks && github.ref_type == 'tag' && needs.publish.result == 'success'
     permissions:
       contents: write
-    uses: DreamWeave-MP/StroggForge/.github/workflows/benchmarks.yml@v74
+    uses: DreamWeave-MP/StroggForge/.github/workflows/benchmarks.yml@v75
     with:
       release_name: ${{ needs.publish.outputs.release_name }}
 
@@ -863,7 +863,7 @@ jobs:
       contents: write
       id-token: write
       pages: write
-    uses: DreamWeave-MP/StroggForge/.github/workflows/modGlobalBuild.yml@v74
+    uses: DreamWeave-MP/StroggForge/.github/workflows/modGlobalBuild.yml@v75
     secrets: inherit
     with:
       rust_release: true
@@ -877,7 +877,7 @@ jobs:
       contents: write
       id-token: write
       pages: write
-    uses: DreamWeave-MP/StroggForge/.github/workflows/modGlobalBuild.yml@v74
+    uses: DreamWeave-MP/StroggForge/.github/workflows/modGlobalBuild.yml@v75
     with:
       rust_release: true
 
@@ -886,7 +886,7 @@ jobs:
   notify:
     needs: [lint, test, seed-test-cache, release, release-linux, release-android, release-portmaster, publish, nexus, crates, aur, docs, benchmarks, mod-template]
     if: always() && !cancelled() && inputs.generate_discord_notification && github.event_name == 'push'
-    uses: DreamWeave-MP/StroggForge/.github/workflows/discord.yml@v74
+    uses: DreamWeave-MP/StroggForge/.github/workflows/discord.yml@v75
     secrets:
       WEBHOOK_URL: ${{ secrets.DISCORD_CHANNEL_WEBHOOK || secrets.DW_TOOLS_CHANNEL_WEBHOOK }}
     with:
