@@ -56,7 +56,7 @@ runs:
 
     - name: Install clang and lld matching rustc's LLVM
       if: inputs.llvm == 'true'
-      uses: DreamWeave-MP/StroggForge/.github/actions/setup-llvm@v75
+      uses: DreamWeave-MP/StroggForge/.github/actions/setup-llvm@v76
       with:
         toolchain: ${{ inputs.toolchain }}
         cache: ${{ inputs.cache_llvm }}
