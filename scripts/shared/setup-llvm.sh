@@ -151,10 +151,13 @@ install_macos() {
   export SDKROOT=$sdk
 
   local prefix="${RUNNER_TEMP:-/tmp}/llvm-$llvm_major"
-  if [[ ${LLVM_RESTORED:-} == true && -x "$prefix/bin/clang" && -x "$prefix/bin/ld64.lld" ]]; then
+  # dream-net's build script needs llvm-ar. -x follows a link, so one to a missing file fails here.
+  if [[ ${LLVM_RESTORED:-} == true && -x "$prefix/bin/clang" && -x "$prefix/bin/ld64.lld" && -x "$prefix/bin/llvm-ar" ]]; then
     add_path "$prefix/bin"
     return
   fi
+  # An incomplete copy from the cache would be in the installer's way.
+  rm -rf "$prefix"
   mkdir -p "$prefix"
   case "$(uname -m)" in
     arm64)
@@ -180,11 +183,12 @@ install_windows() {
   prefix="${RUNNER_TEMP:-/tmp}/llvm-$llvm_major"
   if [[ ${LLVM_RESTORED:-} == true ]]; then
     for inner in "$prefix"/*; do
-      if [[ -f "$inner/bin/clang-cl.exe" && -f "$inner/bin/lld-link.exe" ]]; then
+      if [[ -f "$inner/bin/clang-cl.exe" && -f "$inner/bin/lld-link.exe" && -f "$inner/bin/llvm-ar.exe" ]]; then
         add_path "$(cygpath -w "$inner/bin")"
         return
       fi
     done
+    rm -rf "$prefix"
   fi
   tag=$(release_tag)
   case "$(uname -m)" in
