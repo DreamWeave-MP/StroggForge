@@ -41,9 +41,11 @@ runs:
         root="$RUNNER_TEMP/llvm-${version%%.*}"
         if [[ "$RUNNER_OS" == Windows ]]; then root="$(cygpath -m "$root")/*"; fi
         {
-          echo "key=llvm-tools-v1-$RUNNER_OS-$RUNNER_ARCH-${ImageOS:-host}-$version"
+          echo "key=llvm-tools-v2-$RUNNER_OS-$RUNNER_ARCH-${ImageOS:-host}-$version"
           echo 'paths<<PATHS'
-          for file in clang clang++ clang-[0-9]* clang-cl lld ld.lld ld64.lld lld-link llvm-ar llvm-ranlib llvm-lib llvm-rc; do
+          # conda-forge's tools are links to names with the major in them, so cache both.
+          for file in clang clang++ clang-[0-9]* clang-cl lld ld.lld ld64.lld lld-link \
+            llvm-{ar,ranlib,lib,rc} llvm-{ar,ranlib,lib,rc}-[0-9]*; do
             echo "$root/bin/$file"
             echo "$root/bin/$file.exe"
           done
